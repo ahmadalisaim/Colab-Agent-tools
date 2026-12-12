@@ -34,11 +34,128 @@ If you do not have an `ed25519` key at `~/.ssh/id_ed25519_colab`, `start.sh` / `
 
 ---
 
+## Complete process after a fresh clone
+
+This is the whole path from a new computer to a model that answers. Steps 1 to 3 are setup and you do them once. Every run after that is steps 4 to 8. The commands work in **Git Bash** on Windows and in a normal shell on macOS and Linux.
+
+### 1. Install the local tools (once)
+
+You need `git`, `bash`, `ssh`, `ssh-keygen`, `curl`, **bun** and the **Colab CLI**.
+
+On Windows, install [Git for Windows](https://git-scm.com/download/win). It gives you Git Bash with `bash`, `ssh`, `ssh-keygen` and `curl`.
+
+bun:
+
+```bash
+# macOS / Linux
+curl -fsSL https://bun.sh/install | bash
+
+# Windows, in PowerShell
+powershell -c "irm bun.sh/install.ps1 | iex"
+```
+
+The Colab CLI comes from `uv`:
+
+```bash
+# macOS / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Windows, in PowerShell
+powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# both
+uv tool install google-colab-cli
+```
+
+This puts `colab` in `~/.local/bin/` (`colab.exe` on Windows). If the scripts say `colab CLI not found`, set the full path:
+
+```bash
+export COLAB_BIN="$HOME/.local/bin/colab.exe"   # Windows
+export COLAB_BIN="$HOME/.local/bin/colab"       # macOS / Linux
+```
+
+### 2. Sign in to Colab (once)
+
+```bash
+colab sessions
+```
+
+The first call opens a browser window and asks for your Google account. After that:
+
+```bash
+colab usage     # balance, hourly rate, active assignments
+```
+
+`colab logout` signs you out later.
+
+### 3. Get the project
+
+```bash
+git clone https://github.com/ahmadalisaim/Colab-Agent-tools.git
+cd Colab-Agent-tools/colab-g4-qwen4
+```
+
+On Windows, run the scripts with `bash ./run.sh` if `./run.sh` gives `Permission denied`.
+
+### 4. Start the page and the VM
+
+```bash
+./run.sh
+```
+
+This starts the page on `http://127.0.0.1:18200`, creates the Colab session, and asks the page to load the model. **Keep this window open.** The page and the tunnel belong to it.
+
+It uses `iq4` on an **L4** with **131K** context. To change that, put the setting in front of the command:
+
+```bash
+TIER=q8 GPU=G4 ./run.sh                        # 96 GB card, UD-Q8_K_XL
+CTX=32768 ./run.sh                             # smaller cache on a 24 GB card
+SPEED_PORT=18300 ./run.sh                      # another port for the page
+```
+
+### 5. Watch the first start
+
+The first start on a new VM downloads the weights, so expect **20-40 minutes**. The page shows the launcher log and `VM starting…`. Readiness is a `200 OK` on `http://127.0.0.1:18100/v1/models`.
+
+### 6. Use the model
+
+- Speed test page: `http://127.0.0.1:18200`. Pick an input size, press **Run test**, read the input (prefill) and output (decode) speeds.
+- Maya chat: press **Open Maya chat** next to the VM button, or open `http://127.0.0.1:18100/`.
+- OpenAI clients: base URL `http://127.0.0.1:18100/v1`, key `sk-local`, model `qwen4-35b-a3b`.
+- Anthropic clients: base URL `http://127.0.0.1:18100`, token `sk-local`.
+
+### 7. The one button
+
+The button on the page reads **Start VM** when nothing runs and **Stop VM** when the VM is up. After a start it shows the log until the model answers.
+
+### 8. Stop when you finish
+
+Press **Stop VM**, or run:
+
+```bash
+./stop.sh
+```
+
+This ends billing and deletes the VM disk, so the next start downloads the weights again. `./stop.sh` also prints `colab sessions` and `colab usage`; the rate must read `0.00/hr` with `0 active assignments`.
+
+### If something goes wrong
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `L4 busy (503). Retry #n` | Colab has no free card now | Wait; the launcher retries by itself and stops asking after a while |
+| `Backend rejected accelerator` | Your account has no quota for that GPU | Use the default L4 |
+| `colab CLI not found` | The CLI is not on `PATH` | Set `COLAB_BIN` to the full path (step 1) |
+| `Permission denied` on `./run.sh` | The file is not marked as a program | Run `bash ./run.sh` |
+| `Cannot reach http://127.0.0.1:18100` | The tunnel is down or the model is loading | Look at the page log; press the button again |
+| The page says `VM stopped` after a start | The launcher failed | Press the button and read the log in the page |
+
+---
+
 ## Quick start
 
 ```bash
-git clone https://github.com/alesha-pro/tools.git
-cd tools/colab-g4-qwen4
+git clone https://github.com/ahmadalisaim/Colab-Agent-tools.git
+cd Colab-Agent-tools/colab-g4-qwen4
 
 # One file: VM, model, tunnel and the speed test page
 ./run.sh
