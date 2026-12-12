@@ -1,0 +1,26 @@
+{
+  "_comment": "Reference only: maya.sh --setup writes the real config (maya-qwen4-<quant>.json) with these keys. Values shown for UD-Q8_K_XL on one CUDA card at 131K context.",
+  "exe": "/content/project-maya/build/maya-qwen4moe",
+  "backend": "cuda",
+  "gpu": [0],
+  "cwd": "/content/project-maya",
+  "args": [
+    "--serve",
+    "--model", "/content/Maya-data/models/Qwen4-35B-A3B/UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+    "--max-context", "131072",
+    "--kv", "q8",
+    "--backend", "cuda",
+    "--drafting", "auto",
+    "--ple", "/content/Maya-data/models/Qwen4-35B-A3B/engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file",
+    "--mtp", "/content/Maya-data/models/Qwen4-35B-A3B/MTP/mtp-Qwen4-35B-A3B-20261207-Q8_0.gguf",
+    "--mmproj", "/content/Maya-data/models/Qwen4-35B-A3B/mmproj-F16.gguf",
+    "--cal-file", "/content/project-maya/data/qwen4moe-cal.txt"
+  ],
+  "tokenizer": "/content/Maya-data/models/Qwen4-35B-A3B/maya-qwen4moe/tokenizer",
+  "chat_template": "/content/Maya-data/models/Qwen4-35B-A3B/maya-qwen4moe/tokenizer/chat_template.jinja",
+  "model_name": "qwen4-35b-a3b",
+  "host": "127.0.0.1",
+  "port": 8090,
+  "sampling": { "temperature": 1.0, "top_p": 0.95, "top_k": 20 },
+  "reasoning_effort": "high"
+}

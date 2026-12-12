@@ -72,6 +72,31 @@ cd colab-g4-glm53
 ./start.sh
 ```
 
+### [colab-g4-qwen4](colab-g4-qwen4)
+
+**Qwen4-35B-A3B** (35B MoE, 3B active, 1M-token context, Apache 2.0) on **Google
+Colab G4** (RTX PRO 6000 Blackwell, 96 GB VRAM, 176 GiB RAM), on Project Maya's
+**`maya-qwen4moe`** engine, tunneled straight to `127.0.0.1:18100`.
+
+The launcher builds the engine for `sm_120`, has Maya's setup download and
+sha256-check an unsloth GGUF quant (UD-Q8_K_XL, UD-Q6_K_XL or UD-Q4_K_XL) with
+the MTP drafter, then serves OpenAI's `/v1`, Anthropic's `/v1/messages` and the
+Maya dashboard. Same launcher, tunnel and stop scripts as `colab-g4-glm53`.
+There are reference configs for 131K and 262K context, and a `--gpu` flag for G4,
+H100, A100, L4 and T4. Measured on a Colab L4 with UD-IQ4_XS at 32K: about 62
+tok/s decode, and 778-1,717 tok/s prefill for 288-2,334 input tokens. G4 with
+UD-Q8_K_XL is the quality pick but is often full.
+
+A small local page in [`colab-g4-qwen4/speedtest/`](colab-g4-qwen4/speedtest/)
+measures input and output speed against the running server and shows the engine
+timings. `./run.sh` brings up the VM, the model, the tunnel and the page in one
+command, and the page has one VM button (start or stop) plus the CU balance and a link to the Maya chat page.
+
+```bash
+cd colab-g4-qwen4
+./start.sh
+```
+
 ### [skills](skills)
 
 Agent skills that stand on their own.
