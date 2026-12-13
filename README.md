@@ -97,6 +97,23 @@ cd colab-g4-qwen4
 ./start.sh
 ```
 
+### [colab-g4-qwen4-uncensored](colab-g4-qwen4-uncensored)
+
+**Qwen4-35B-A3B-UNCENSORED** is the dealignai abliterated build of the same
+model, as llama.cpp GGUF (`Q8_0`, `Q6_K`, `Q4_K_M`, `IQ2_XXS`, plus a BF16
+vision projector and MTP draft heads). This folder runs it on the same Colab
+cards with a prebuilt `llama-server` instead of the Maya engine, so there is no
+build step: the launcher downloads the binary and the GGUF files and starts the
+server. It uses its own session (`qwen4u`) and ports (API `18300`, page
+`18400`), so it can run next to `colab-g4-qwen4`. The page is the same speed
+test with one VM button. Model files: 21 GiB (`iq2`, fits an L4) to 56 GiB
+(`q8`, needs the G4).
+
+```bash
+cd colab-g4-qwen4-uncensored
+./run.sh
+```
+
 ### [skills](skills)
 
 Agent skills that stand on their own.

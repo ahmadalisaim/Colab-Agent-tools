@@ -1,0 +1,35 @@
+{
+  "_comment": "Reference only: start.sh writes this command itself. Values shown for Q4_K_M (35 GiB) on one 96 GB card at 131K context, from the model card. The last three flags come from the card and are tried first; start.sh drops them again if the build does not know them.",
+  "exe": "/content/llama.cpp/llama-b13171/llama-server",
+  "cwd": "/content",
+  "env": {
+    "LD_LIBRARY_PATH": "/content/llama.cpp/llama-b13171:/usr/local/cuda/lib64"
+  },
+  "args": [
+    "-m", "/content/models/qwen4-uncensored/Qwen4-35B-A3B-Q4_K_M.gguf",
+    "-md", "/content/models/qwen4-uncensored/mtp-Qwen4-35B-A3B-Q4_K_M.gguf",
+    "--mmproj", "/content/models/qwen4-uncensored/mmproj-Qwen4-35B-A3B-BF16.gguf",
+    "--spec-type", "draft-mtp",
+    "--spec-draft-n-max", "3",
+    "-ngl", "999",
+    "-fa", "on",
+    "--load-mode", "mmap",
+    "--lazy-mode", "on",
+    "-c", "131072",
+    "-np", "1",
+    "--jinja",
+    "--temp", "1.0",
+    "--top-p", "0.95",
+    "--top-k", "20",
+    "--alias", "qwen4-35b-a3b-uncensored",
+    "--host", "127.0.0.1",
+    "--port", "8090"
+  ],
+  "endpoints": {
+    "openai": "http://127.0.0.1:18300/v1",
+    "anthropic": "http://127.0.0.1:18300",
+    "web_ui": "http://127.0.0.1:18300/"
+  },
+  "model_name": "qwen4-35b-a3b-uncensored",
+  "api_key": "sk-local (llama-server accepts any string)"
+}

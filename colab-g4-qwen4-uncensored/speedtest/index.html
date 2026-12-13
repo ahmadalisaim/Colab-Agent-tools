@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen4-35B-A3B-UNCENSORED — input / output speed</title>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --panel: #12161d;
+    --panel2: #171c25;
+    --line: #232b37;
+    --text: #e8eef7;
+    --dim: #8b98ab;
+    --accent: #6cc0ff;
+    --green: #4ade80;
+    --amber: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 20% -10%, #16202e 0%, var(--bg) 60%);
+    color: var(--text);
+    font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
+  header { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; font-weight: 650; }
+  h1 span { color: var(--dim); font-weight: 400; }
+  .sub { margin: 6px 0 0; color: var(--dim); max-width: 60ch; }
+  .pill {
+    display: inline-flex; gap: 8px; align-items: center;
+    border: 1px solid var(--line); background: var(--panel);
+    border-radius: 999px; padding: 7px 13px; font-size: 12.5px; color: var(--dim);
+    white-space: nowrap;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .dot.bad { background: #f87171; }
+  .dot.busy { background: var(--amber); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+
+  .vmbar {
+    display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+    margin-top: 20px; padding: 12px 16px; border: 1px solid var(--line);
+    background: var(--panel); border-radius: 14px;
+  }
+  .vmstate { display: flex; gap: 9px; align-items: center; font-weight: 600; }
+  .vmmeta { color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .vmbtns { margin-left: auto; display: flex; gap: 14px; align-items: center; }
+  .vmlink { color: var(--accent); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+  .vmlink:hover { text-decoration: underline; }
+  .vmlink[hidden] { display: none; }
+  button.ghost {
+    margin-left: 0; background: transparent; color: var(--text);
+    border: 1px solid var(--line); font-weight: 550; padding: 9px 16px; border-radius: 10px;
+  }
+  button.ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button.danger {
+    margin-left: 0; background: transparent; color: #ffb3b3;
+    border: 1px solid #5a2b2b; font-weight: 550; padding: 9px 16px; border-radius: 10px;
+  }
+  button.danger:hover:not(:disabled) { border-color: #f87171; color: #f87171; }
+  pre#vmlog {
+    margin: 10px 0 0; max-height: 140px; overflow: auto;
+    font: 11.5px/1.5 ui-monospace, "Cascadia Mono", monospace;
+    background: #0d1117; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; color: #9fb0c5; white-space: pre-wrap;
+  }
+
+  .controls {
+    display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap;
+    margin-top: 26px; padding: 16px; border: 1px solid var(--line);
+    background: var(--panel); border-radius: 14px;
+  }
+  label { display: grid; gap: 6px; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  select, input[type=number] {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 9px; padding: 9px 11px; font: inherit; min-width: 130px;
+  }
+  .check { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); padding-bottom: 9px; }
+  button {
+    margin-left: auto; background: var(--accent); color: #06121d; border: 0;
+    border-radius: 10px; padding: 11px 22px; font: inherit; font-weight: 650; cursor: pointer;
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  .note { margin: 14px 0 0; color: var(--dim); font-size: 12.5px; }
+  .note b { color: #c7d3e3; font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 12px; margin-top: 16px; }
+  .card { border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 14px 16px; }
+  .card .k { font-size: 11.5px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.07em; }
+  .card .v { font: 600 27px/1.2 ui-monospace, "Cascadia Mono", monospace; margin-top: 6px; letter-spacing: -0.02em; }
+  .card .u { font-size: 12px; color: var(--dim); font-weight: 400; margin-left: 3px; }
+  .card.hot .v { color: var(--accent); }
+  .card.good .v { color: var(--green); }
+
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); margin: 26px 0 10px; font-weight: 600; }
+  pre#out {
+    margin: 0; min-height: 92px; max-height: 240px; overflow: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 16px; font: 13px/1.65 ui-monospace, "Cascadia Mono", monospace;
+    white-space: pre-wrap; word-break: break-word; color: #c7d3e3;
+  }
+  .chartbox { border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 12px; }
+  canvas { width: 100%; display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th { color: var(--dim); font-weight: 500; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  th:first-child, td:first-child { text-align: left; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .empty { color: var(--dim); text-align: center; padding: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Qwen4-35B-A3B-UNCENSORED <span>speed test</span></h1>
+      <p class="sub">Sends a prompt of the chosen size and times the stream. Input speed is prefill. Output speed is decode after the first token.</p>
+    </div>
+    <div class="pill"><span class="dot" id="dot"></span><span id="status">checking model…</span></div>
+  </header>
+
+  <section class="vmbar">
+    <div class="vmstate"><span class="dot" id="vmdot"></span><span id="vmtext">checking…</span></div>
+    <div class="vmmeta" id="vmmeta"></div>
+    <div class="vmbtns">
+      <a class="vmlink" id="mayachat" href="#" hidden>Open chat ↗</a>
+      <button class="ghost" id="vmtoggle" disabled>Start VM</button>
+    </div>
+  </section>
+  <pre id="vmlog" hidden></pre>
+
+  <section class="controls">
+    <label>Input size
+      <select id="size">
+        <option value="200">~200 tokens</option>
+        <option value="800" selected>~800 tokens</option>
+        <option value="2000">~2,000 tokens</option>
+        <option value="4000">~4,000 tokens</option>
+        <option value="8000">~8,000 tokens</option>
+      </select>
+    </label>
+    <label>Max output
+      <input id="maxout" type="number" value="256" min="16" max="2048" step="16">
+    </label>
+    <label class="check"><input id="thinking" type="checkbox"> Thinking</label>
+    <label class="check"><input id="cold" type="checkbox" checked title="A new nonce makes the prompt different, so the engine prefill is real work"> Cold prompt (no cache)</label>
+    <label class="check"><input id="repeat" type="checkbox"> Repeat 2 times</label>
+    <button id="run">Run test</button>
+  </section>
+
+  <p class="note" id="note">The model engine reports its own timings. When they arrive, the speed cards use them. The browser clock fills the rest. A run that reuses the prompt cache gets a <b>*</b>: its input speed is a cache lookup, not a full prefill.</p>
+
+  <section class="cards">
+    <div class="card"><div class="k">Input tokens</div><div class="v" id="m-in">–</div></div>
+    <div class="card"><div class="k">First token (TTFT)</div><div class="v" id="m-ttft">–<span class="u">ms</span></div></div>
+    <div class="card hot"><div class="k">Input speed</div><div class="v" id="m-prefill">–</div></div>
+    <div class="card"><div class="k">Output tokens</div><div class="v" id="m-out">–</div></div>
+    <div class="card good"><div class="k">Output speed</div><div class="v" id="m-decode">–</div></div>
+    <div class="card"><div class="k">Total time</div><div class="v" id="m-total">–<span class="u">s</span></div></div>
+  </section>
+
+  <h2>Output</h2>
+  <pre id="out">Run the test to see the model answer here.</pre>
+
+  <h2>Output tokens over time</h2>
+  <div class="chartbox"><canvas id="chart" height="150"></canvas></div>
+
+  <h2>Runs</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Time</th><th>Input tokens</th><th>TTFT</th><th>Input tok/s</th>
+        <th>Output tokens</th><th>Output tok/s</th><th>Thinking</th>
+      </tr>
+    </thead>
+    <tbody id="rows"><tr><td colspan="7" class="empty">No runs yet.</td></tr></tbody>
+  </table>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const sizes = (n) => n.toLocaleString("en-US");
+const fmt = (n, d = 1) => (n === null || n === undefined || !isFinite(n) ? "–" : n.toFixed(d));
+
+const MODEL = "qwen4-35b-a3b-uncensored";
+let running = false;
+let vm = null;
+
+// VM state: model up, VM up but loading, or no VM. Also drives the buttons.
+async function vmRefresh() {
+  let j;
+  try {
+    j = await (await fetch("/api/vm")).json();
+  } catch {
+    $("vmdot").className = "dot bad";
+    $("vmtext").textContent = "page server lost";
+    return;
+  }
+  vm = j;
+  const m = j.model;
+  if (m) {
+    $("vmdot").className = "dot ok";
+    $("vmtext").textContent = "VM running · model loaded";
+    $("status").textContent = m.id + " · ctx " + sizes(m.ctx || 0);
+  } else if (j.starting) {
+    $("vmdot").className = "dot busy";
+    $("vmtext").textContent = "VM starting…";
+    $("status").textContent = "model not ready";
+  } else if (j.vm) {
+    $("vmdot").className = "dot busy";
+    $("vmtext").textContent =
+      "VM " + j.vm.session + (j.vm.hardware ? " · " + j.vm.hardware : "") + " · model not loaded";
+    $("status").textContent = "model not ready";
+  } else {
+    $("vmdot").className = "dot bad";
+    $("vmtext").textContent = j.leftover
+      ? "VM stopped \u00b7 CPU session '" + j.leftover + "' still open"
+      : "VM stopped";
+    $("status").textContent = "no VM";
+  }
+
+  const bits = [];
+  if (j.balance !== null && j.balance !== undefined) bits.push("CU left " + j.balance.toFixed(2));
+  if (j.rate) bits.push(j.rate.toFixed(2) + " CU/hr");
+  if (j.config) bits.push(j.config.tier + " · " + j.config.gpu + " · ctx " + sizes(Number(j.config.ctx)));
+  $("vmmeta").textContent = bits.join("  ·  ");
+
+  // One button for both directions. It shows what the next click does.
+  const up = !!m || !!j.vm || !!j.leftover || j.starting;
+  if (j.stopping) setToggle("Stopping\u2026", "danger", true);
+  else if (up) setToggle("Stop VM", "danger", false);
+  else setToggle("Start VM", "ghost", false);
+
+  // The chat page is the tunnel's own web UI (llama-server). Offer it once the model answers.
+  const maya = $("mayachat");
+  maya.href = "http://127.0.0.1:" + ((j.config && j.config.localPort) || 18300) + "/";
+  maya.hidden = !m;
+  $("run").disabled = running || !m;
+  $("vmlog").hidden = !j.log;
+  if (j.log) $("vmlog").textContent = j.log.split("\n").slice(-12).join("\n");
+}
+
+function setToggle(label, kind, disabled) {
+  const b = $("vmtoggle");
+  if (b.textContent !== label) b.textContent = label;
+  if (b.className !== kind) b.className = kind;
+  b.disabled = disabled;
+}
+
+async function startVm() {
+  setToggle("Starting…", "danger", true);
+  $("vmlog").hidden = false;
+  $("vmlog").textContent = "Starting the VM. The first start can take 20-40 minutes.";
+  await fetch("/api/vm/start", { method: "POST" });
+  vmRefresh();
+}
+
+async function stopVm() {
+  const ok = confirm(
+    "Stop the VM?\n\nThis ends billing, and it deletes the VM disk, so the model files go too. The next start downloads them again (35 GiB on q4)."
+  );
+  if (!ok) return;
+  setToggle("Stopping\u2026", "danger", true);
+  $("vmlog").hidden = false;
+  $("vmlog").textContent = "Stopping…";
+  await fetch("/api/vm/stop", { method: "POST" });
+  vmRefresh();
+}
+
+// Same button: stop when something runs, start when nothing does.
+$("vmtoggle").onclick = () => {
+  const up = vm && (vm.model || vm.vm || vm.leftover || vm.starting);
+  return up ? stopVm() : startVm();
+};
+
+vmRefresh();
+setInterval(vmRefresh, 5000);
+
+// A prompt of roughly N tokens: one filler line is about 22 tokens.
+const LINE = "Line %n: the quick brown fox jumps over the lazy dog while the river runs past the old stone bridge.";
+function buildPrompt(target, cold) {
+  const per = 22;
+  const count = Math.max(1, Math.round(target / per));
+  const lines = [];
+  for (let i = 1; i <= count; i++) lines.push(LINE.replace("%n", i));
+  const nonce = cold ? "Run nonce " + Math.random().toString(36).slice(2, 10) + ".\n\n" : "";
+  return (
+    nonce +
+    "The lines below are filler for a speed test. Ignore their meaning.\n\n" +
+    lines.join("\n") +
+    "\n\nEnd of filler. Now write a short paragraph of about 120 words about the sea at night."
+  );
+}
+
+$("run").onclick = async () => {
+  if (running) return;
+  running = true;
+  $("run").disabled = true;
+  $("dot").className = "dot busy";
+  $("status").textContent = "streaming…";
+  $("out").textContent = "";
+
+  const thinking = $("thinking").checked;
+  const target = Number($("size").value);
+  const maxOut = Math.max(16, Math.min(2048, Number($("maxout").value) || 256));
+  const rounds = $("repeat").checked ? 2 : 1;
+  const cold = $("cold").checked;
+  const content = buildPrompt(target, cold);
+
+  const body = {
+    model: MODEL,
+    messages: [{ role: "user", content }],
+    max_tokens: maxOut,
+    temperature: thinking ? 1.0 : 0.7,
+    top_p: thinking ? 0.95 : 0.8,
+    stream: true,
+    stream_options: { include_usage: true },
+    reasoning_effort: thinking ? "high" : "off",
+  };
+
+  const runs = [];
+  try {
+    for (let i = 0; i < rounds; i++) {
+      const r = await once(body, i > 0, thinking);
+      runs.push(r);
+      addRow(r, thinking);
+    }
+    const last = runs[runs.length - 1];
+    chart(last.timeline);
+    $("dot").className = "dot ok";
+    $("status").textContent = "done · " + runs.length + " run" + (runs.length > 1 ? "s" : "");
+  } catch (err) {
+    $("dot").className = "dot bad";
+    $("status").textContent = "error";
+    $("out").textContent = "Error: " + err.message;
+  } finally {
+    running = false;
+    $("run").disabled = false;
+  }
+};
+
+// One request. Returns timings, token counts and the full text.
+async function once(body, warm, thinking) {
+  const t0 = performance.now();
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok && !res.body) throw new Error("HTTP " + res.status);
+
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let ttft = null;
+  let seen = 0;
+  let usage = null;
+  let timings = null;
+  let text = "";
+  const timeline = [];
+
+  const onEvent = (raw) => {
+    const data = raw.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
+    if (!data || data === "[DONE]") return false;
+    let j;
+    try { j = JSON.parse(data); } catch { return false; }
+    if (j.usage) usage = j.usage;
+    if (j.timings) timings = j.timings;
+    if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+    const d = j.choices && j.choices[0] && j.choices[0].delta;
+    if (!d) return false;
+    const piece = (d.content || "") + (d.reasoning_content || "");
+    if (!piece) return false;
+    const now = performance.now();
+    if (ttft === null) ttft = now - t0;
+    seen += 1;
+    text += piece;
+    timeline.push({ t: now - t0, n: seen });
+    $("out").textContent = text;
+    $("out").scrollTop = $("out").scrollHeight;
+    $("m-out").textContent = sizes(seen);
+    if (ttft !== null && now - t0 > ttft) {
+      $("m-decode").innerHTML = fmt(seen / ((now - t0 - ttft) / 1000)) + '<span class="u">tok/s</span>';
+    }
+    $("m-total").innerHTML = fmt((now - t0) / 1000) + '<span class="u">s</span>';
+    return true;
+  };
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let cut;
+    while ((cut = buf.indexOf("\n\n")) >= 0) {
+      const raw = buf.slice(0, cut);
+      buf = buf.slice(cut + 2);
+      onEvent(raw);
+    }
+  }
+  const tEnd = performance.now();
+
+  const promptTokens = usage ? usage.prompt_tokens : null;
+  const outTokens = usage ? usage.completion_tokens : seen;
+  const cached = (timings && timings.cache_n) ||
+    (usage && usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0;
+  // Only a mostly cached prompt makes the input speed a cache lookup.
+  const cacheShare = promptTokens ? cached / promptTokens : 0;
+  // Engine timings are exact. Fall back to the browser clock if they are missing.
+  const prefill = timings && timings.prompt_per_second
+    ? timings.prompt_per_second
+    : promptTokens && ttft ? promptTokens / (ttft / 1000) : null;
+  const decodeSpan = tEnd - t0 - (ttft ?? 0);
+  const decode = timings && timings.predicted_per_second
+    ? timings.predicted_per_second
+    : outTokens && decodeSpan > 0 ? outTokens / (decodeSpan / 1000) : null;
+
+  if (timings) {
+    const draft = timings.draft_n
+      ? ` · draft accepted <b>${timings.draft_n_accepted}/${timings.draft_n}</b>`
+      : "";
+    const cache = cached ? ` · cached <b>${sizes(cached)}</b> of ${sizes(promptTokens)} tokens` : "";
+    $("note").innerHTML =
+      `Engine timings: prefill <b>${fmt(timings.prompt_per_second)} tok/s</b> ` +
+      `(${fmt(timings.prompt_ms, 0)} ms for ${sizes(timings.prompt_n)} tokens), ` +
+      `decode <b>${fmt(timings.predicted_per_second)} tok/s</b> ` +
+      `(${fmt(timings.predicted_ms, 0)} ms for ${sizes(timings.predicted_n)} tokens)${cache}${draft}.`;
+  }
+
+  $("m-in").textContent = promptTokens ? sizes(promptTokens) : "–";
+  $("m-ttft").innerHTML = ttft ? fmt(ttft, 0) + '<span class="u">ms</span>' : "–";
+  $("m-prefill").innerHTML = prefill ? fmt(prefill) + '<span class="u">tok/s</span>' : "–";
+  $("m-out").innerHTML = outTokens ? sizes(outTokens) : "–";
+  $("m-decode").innerHTML = decode ? fmt(decode) + '<span class="u">tok/s</span>' : "–";
+  $("m-total").innerHTML = fmt((tEnd - t0) / 1000) + '<span class="u">s</span>';
+
+  return {
+    t0, ttft, promptTokens, outTokens, prefill, decode, cached, cacheShare,
+    total: tEnd - t0, timeline, text, thinking, warm, timings,
+  };
+}
+
+function addRow(r, thinking) {
+  const tbody = $("rows");
+  const empty = tbody.querySelector(".empty");
+  if (empty) tbody.innerHTML = "";
+  const tr = document.createElement("tr");
+  const time = new Date().toLocaleTimeString("en-GB", { hour12: false });
+  tr.innerHTML = `
+    <td>${time}</td>
+    <td>${r.promptTokens ? sizes(r.promptTokens) : "–"}</td>
+    <td>${r.ttft ? fmt(r.ttft, 0) + " ms" : "–"}</td>
+    <td>${fmt(r.prefill)}${r.cacheShare > 0.5 ? " *" : ""}</td>
+    <td>${r.outTokens ? sizes(r.outTokens) : "–"}</td>
+    <td>${fmt(r.decode)}</td>
+    <td>${thinking ? "on" : "off"}</td>`;
+  tbody.prepend(tr);
+}
+
+// Simple line chart: output tokens against time.
+function chart(points) {
+  const cv = $("chart");
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth;
+  const h = 150;
+  cv.width = w * dpr;
+  cv.height = h * dpr;
+  const g = cv.getContext("2d");
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, w, h);
+
+  if (!points || points.length < 2) {
+    g.fillStyle = "#8b98ab";
+    g.font = "13px ui-sans-serif, system-ui";
+    g.fillText("No data yet.", 10, 24);
+    return;
+  }
+
+  const pad = { l: 42, r: 12, t: 12, b: 22 };
+  const maxT = points[points.length - 1].t;
+  const maxN = points[points.length - 1].n;
+  const x = (t) => pad.l + (t / maxT) * (w - pad.l - pad.r);
+  const y = (n) => h - pad.b - (n / maxN) * (h - pad.t - pad.b);
+
+  g.strokeStyle = "#232b37";
+  g.lineWidth = 1;
+  g.font = "11px ui-monospace, monospace";
+  g.fillStyle = "#8b98ab";
+  for (let i = 0; i <= 3; i++) {
+    const n = (maxN / 3) * i;
+    const yy = y(n);
+    g.beginPath(); g.moveTo(pad.l, yy); g.lineTo(w - pad.r, yy); g.stroke();
+    g.fillText(String(Math.round(n)), 6, yy + 4);
+  }
+  g.fillText("0 ms", pad.l, h - 6);
+  g.fillText(Math.round(maxT) + " ms", w - pad.r - 54, h - 6);
+
+  g.beginPath();
+  points.forEach((p, i) => (i ? g.lineTo(x(p.t), y(p.n)) : g.moveTo(x(p.t), y(p.n))));
+  g.lineTo(x(maxT), y(0));
+  g.lineTo(x(points[0].t), y(0));
+  g.closePath();
+  g.fillStyle = "rgba(108,192,255,0.12)";
+  g.fill();
+
+  g.beginPath();
+  points.forEach((p, i) => (i ? g.lineTo(x(p.t), y(p.n)) : g.moveTo(x(p.t), y(p.n))));
+  g.strokeStyle = "#6cc0ff";
+  g.lineWidth = 2;
+  g.stroke();
+}
+
+chart([]);
+</script>
+</body>
+</html>
