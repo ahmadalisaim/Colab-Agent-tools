@@ -53,6 +53,13 @@ cd Colab-Agent-tools/colab-g4-qwen4-uncensored
 ./run.sh                       # q4 on G4, 131K, page on 18400
 ```
 
+The cheap run on a 24 GB card, with the full window:
+
+```bash
+cd Colab-Agent-tools/colab-g4-qwen4-uncensored
+TIER=iq2 GPU=L4 CTX=262144 ./run.sh
+```
+
 Or the launcher alone:
 
 ```bash
@@ -63,6 +70,18 @@ Or the launcher alone:
 ```
 
 Then `./stop.sh` when you finish. The stop ends billing and prints the balance.
+
+`run.sh` reads five settings from the environment:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `TIER` | `q4` | Quant: `q8`, `q6`, `q4` or `iq2`. See [Quants](#quants). |
+| `GPU` | `G4` | Card to ask Colab for: `G4`, `H100`, `A100`, `L4` or `T4`. |
+| `CTX` | `131072` | Context window in tokens, up to `262144`. |
+| `SPEED_PORT` | `18400` | Port of the speed test page on your machine. |
+| `LOCAL_PORT` | `18300` | Local API port. The tunnel forwards it to the VM's port `8090`. |
+
+`q4`, `q6` and `q8` need a G4. `iq2` fits an L4.
 
 ## The process, from a fresh clone
 
