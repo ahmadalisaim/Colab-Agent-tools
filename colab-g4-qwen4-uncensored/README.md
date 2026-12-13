@@ -100,6 +100,25 @@ The build is `b13171` (newest CUDA 12.8 Linux archive of llama.cpp). Set `LLAMA_
 
 These are reference copies of the command line. `start.sh` builds its own.
 
+## Connect an agent
+
+The server speaks the OpenAI API, so any agent that takes a custom base URL works: Hermes Desktop, OpenCode, Codex, aider, or your own script.
+
+| Setting | Value |
+|---|---|
+| Base URL | `http://127.0.0.1:18300/v1` |
+| API key | `sk-local` (the server accepts any text) |
+| Model | `qwen4-35b-a3b-uncensored` |
+| Context | `262144`, or the value you started with (131072 by default) |
+
+**Hermes Desktop:** Settings → Providers → API keys → **Local / custom endpoint**. Paste the base URL and the key. The wizard reads the model list from `GET /v1/models`. The CLI way is `OPENAI_BASE_URL` and `OPENAI_API_KEY` in `~/.hermes/.env`.
+
+**Two limits for agent work:**
+
+- The server runs with `-np 1`, so parallel tool calls wait in a queue. That is safe, but slower.
+- The tunnel must stay open. Closing the window kills the endpoint. `./tunnel.sh --bg` keeps it in the background and reconnects.
+- For agentic coding, use `q4` on a G4. `IQ2_XXS` is the fast, small quant and the model card puts it at 85.9% top-1 match against BF16; agents drift on weak quants.
+
 ## Compute units and cost
 
 | Card | Rate | A 30-minute test |

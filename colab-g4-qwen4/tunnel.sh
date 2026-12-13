@@ -241,6 +241,9 @@ print_ready_summary() {
 }
 
 SSH_PID=""
+# A tunnel that died without telling Colab leaves an "active SSH session" behind
+# (HTTP 429). --force clears it, so use it after the first failed attempt.
+PROXY_FORCE=""
 cleanup() {
   clear_line
   printf '\n%s[tunnel]%s Stopped.\n' "$C_YELLOW" "$C_RESET"
@@ -268,7 +271,7 @@ run_loop() {
     ssh -N \
       -L "127.0.0.1:${LOCAL_PORT}:127.0.0.1:${REMOTE_PORT}" \
       -i "$KEY" \
-      -o "ProxyCommand=${COLAB_BIN} ssh --proxy-mode -s ${SESSION} -i ${KEY}" \
+      -o "ProxyCommand=${COLAB_BIN} ssh --proxy-mode -s ${SESSION} -i ${KEY}${PROXY_FORCE}" \
       -o StrictHostKeyChecking=no \
       -o UserKnownHostsFile=/dev/null \
       -o ExitOnForwardFailure=yes \
@@ -280,6 +283,7 @@ run_loop() {
 
     rc=0
     wait_for_tunnel "$SSH_PID" 60 "$wait_label" || rc=$?
+    if [ "$rc" -ne 0 ]; then PROXY_FORCE=" --force"; fi
     if [ "$rc" -eq 0 ]; then
       if [ "$printed_summary" -eq 0 ] && [ "${TUNNEL_QUIET_SUMMARY:-0}" != "1" ]; then
         print_ready_summary "foreground (Ctrl+C to close tunnel; Colab VM stays running)"
