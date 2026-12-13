@@ -31,7 +31,7 @@ Both folders can run at the same time, because the session names and ports do no
 - Model name `qwen4-35b-a3b-uncensored`. The API key is `sk-local`; `llama-server` accepts any string.
 - Vision and video through the 861 MB BF16 `mmproj` projector.
 - Native MTP speculative decoding through the quant's own draft head.
-- 131K context by default, up to 262K with `--ctx 262144`.
+- 131K context by default, up to 262K with `--ctx 262144`. Both windows work on an L4 with `iq2`, and a 74,533-token prompt passed in a 262K window.
 
 ## Quants
 
@@ -115,10 +115,14 @@ The page measures input and output speed from the engine's own `timings` block, 
 
 **Measured on Colab L4** (24 GB), `iq2`, 32K context, full flag set, 2026-12-13:
 
-| Prompt | Input speed | Output speed | MTP draft accepted |
-|---|---|---|---|
-| 35 tokens | 45 tok/s | 67.8 tok/s | 94 of 253 (37%) |
-| 1,520 tokens | 1,849 tok/s | 72.0 tok/s | 13 of 25 (52%) |
+| Window | Prompt | Input speed | Output speed | MTP draft accepted |
+|---|---|---|---|---|
+| 32K | 35 tokens | 45 tok/s | 67.8 tok/s | 94 of 253 (37%) |
+| 32K | 1,520 tokens | 1,849 tok/s | 72.0 tok/s | 13 of 25 (52%) |
+| 131K | 42,133 tokens | 2,098 tok/s | 52.4 tok/s | 9 of 15 (60%) |
+| 262K | 74,533 tokens | 2,054 tok/s | 58.3 tok/s | 8 of 17 (47%) |
+
+Long context costs no extra speed on this card: a 74K-token prompt reads at about 2,050 tok/s and the answer still decodes at about 58 tok/s. A 262K window needs about 5 GB of KV cache, and the L4 still has room for it with `iq2`.
 
 A G4 was not free while I tested, so `q4`, `q6` and `q8` have no numbers here yet. The model card reports 45.8%-53.6% MTP draft acceptance across the four quants on a B300.
 
