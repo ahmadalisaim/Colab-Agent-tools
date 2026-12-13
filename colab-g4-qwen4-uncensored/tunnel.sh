@@ -209,9 +209,23 @@ print_ready_summary() {
   printf '%s│%s  %s● Qwen4-35B-A3B-UNCENSORED — READY (200 OK)%s                  %s│%s\n' \
     "$C_GREEN" "$C_RESET" "$C_GREEN$C_BOLD" "$C_RESET" "$C_GREEN" "$C_RESET"
   printf '%s╰──────────────────────────────────────────────────────────────────────╯%s\n' "$C_GREEN" "$C_RESET"
-  printf '  %s%-19s%s %sONLINE%s %s(Colab session: %s, ~10.05 CU/hr)%s\n' \
-    "$C_DIM" "Status" "$C_RESET" "$C_GREEN$C_BOLD" "$C_RESET" "$C_DIM" "$SESSION" "$C_RESET"
-  printf '  %s%-19s%s %s\n' "$C_DIM" "GPU" "$C_RESET" "NVIDIA RTX PRO 6000 Blackwell (96 GB)"
+  local gpu_name="${MODEL_GPU:-}"
+  local gpu_desc rate
+  case "$gpu_name" in
+    G4) gpu_desc="Colab G4 (RTX PRO 6000 Blackwell, 96 GB)"; rate="10.05" ;;
+    L4) gpu_desc="Colab L4 (24 GB)"; rate="2.73" ;;
+    T4) gpu_desc="Colab T4 (16 GB)"; rate="1.76" ;;
+    H100) gpu_desc="Colab H100"; rate="12.00" ;;
+    A100) gpu_desc="Colab A100"; rate="8.50" ;;
+    "") gpu_desc="Colab GPU"; rate="" ;;
+    *) gpu_desc="Colab ${gpu_name}"; rate="" ;;
+  esac
+  local rate_text
+  if [ -n "$rate" ]; then rate_text="~$rate CU/hr"; else rate_text="rate unknown"; fi
+  printf '  %s%-19s%s %sONLINE%s %s(Colab session: %s, %s)%s\n' \
+    "$C_DIM" "Status" "$C_RESET" "$C_GREEN$C_BOLD" "$C_RESET" "$C_DIM" "$SESSION" \
+    "$rate_text" "$C_RESET"
+  printf '  %s%-19s%s %s\n' "$C_DIM" "GPU" "$C_RESET" "$gpu_desc"
   printf '  %s%-19s%s %s\n' "$C_DIM" "Context" "$C_RESET" "$ctx_display"
   printf '  %s%-19s%s %s\n' "$C_DIM" "Tunnel Mode" "$C_RESET" "$tunnel_mode_desc"
   printf '  %s%-19s%s %s\n' "$C_DIM" "Local Port" "$C_RESET" "$LOCAL_PORT"
@@ -241,6 +255,9 @@ print_ready_summary() {
 }
 
 SSH_PID=""
+# A tunnel that died without telling Colab leaves an "active SSH session" behind
+# (HTTP 429). --force clears it, so use it after the first failed attempt.
+PROXY_FORCE=""
 cleanup() {
   clear_line
   printf '\n%s[tunnel]%s Stopped.\n' "$C_YELLOW" "$C_RESET"
@@ -268,7 +285,7 @@ run_loop() {
     ssh -N \
       -L "127.0.0.1:${LOCAL_PORT}:127.0.0.1:${REMOTE_PORT}" \
       -i "$KEY" \
-      -o "ProxyCommand=${COLAB_BIN} ssh --proxy-mode -s ${SESSION} -i ${KEY}" \
+      -o "ProxyCommand=${COLAB_BIN} ssh --proxy-mode -s ${SESSION} -i ${KEY}${PROXY_FORCE}" \
       -o StrictHostKeyChecking=no \
       -o UserKnownHostsFile=/dev/null \
       -o ExitOnForwardFailure=yes \
@@ -280,6 +297,7 @@ run_loop() {
 
     rc=0
     wait_for_tunnel "$SSH_PID" 60 "$wait_label" || rc=$?
+    if [ "$rc" -ne 0 ]; then PROXY_FORCE=" --force"; fi
     if [ "$rc" -eq 0 ]; then
       if [ "$printed_summary" -eq 0 ] && [ "${TUNNEL_QUIET_SUMMARY:-0}" != "1" ]; then
         print_ready_summary "foreground (Ctrl+C to close tunnel; Colab VM stays running)"

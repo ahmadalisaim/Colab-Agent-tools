@@ -348,7 +348,24 @@ else
   chmod +x "$BIN"
   step_ok "Ready in $(fmt_duration "$LAST_DURATION") ($BIN)"
 fi
-export LD_LIBRARY_PATH="$(dirname "$BIN"):/usr/local/cuda/lib64:${LD_LIBRARY_PATH:-}"
+# The CUDA runtime ships in its own folder (cudart-llama-*). Without it the
+# ggml-cuda backend fails to load and llama-server runs on the CPU at about 8
+# tok/s. Both folders must be on the library path.
+CUDART_DIR="$(find "$LLAMA_DIR" -maxdepth 2 -type d -name 'cudart-*' 2>/dev/null | head -1 || true)"
+if [ -z "$CUDART_DIR" ]; then
+  printf '  %s!%s No cudart folder found next to the build.\n' "$C_YELLOW" "$C_RESET"
+fi
+export LD_LIBRARY_PATH="$(dirname "$BIN"):${CUDART_DIR:+$CUDART_DIR:}/usr/local/cuda/lib64:${LD_LIBRARY_PATH:-}"
+DEVICES="$("$BIN" --list-devices 2>&1 || true)"
+if ! grep -qE 'CUDA[0-9]' <<<"$DEVICES"; then
+  printf '  %s✗%s llama.cpp found no CUDA device:\n' "$C_RED" "$C_RESET" >&2
+  printf '%s\n' "$DEVICES" >&2
+  if [ "${ALLOW_CPU:-0}" != "1" ]; then
+    printf '  The model would run on the CPU (about 8 tok/s). Set ALLOW_CPU=1 to accept that.\n' >&2
+    exit 42
+  fi
+fi
+printf '  %sDevices:%s %s\n' "$C_DIM" "$C_RESET" "$(printf '%s' "$DEVICES" | tr '\n' ' ' | tr -s ' ')"
 
 step_header 3 "Downloading the model files"
 mkdir -p "$MODELS_DIR"
@@ -522,6 +539,7 @@ MODEL_TIER="${TIER}"
 MODEL_CTX="${CTX}"
 MODEL_NAME="${MODEL_NAME}"
 REMOTE_PORT="${REMOTE_PORT}"
+MODEL_GPU="${GPU}"
 EOF
 
 export MODEL_TIER="$TIER"

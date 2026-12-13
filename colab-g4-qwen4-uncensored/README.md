@@ -111,7 +111,18 @@ These are reference copies of the command line. `start.sh` builds its own.
 
 ## Speed
 
-The page measures input and output speed from the engine's own `timings` block, so the numbers are not browser estimates. The model card reports 45.8%-53.6% MTP draft acceptance across the four quants on a B300. This folder does not have its own measured Colab numbers yet.
+The page measures input and output speed from the engine's own `timings` block, so the numbers are not browser estimates.
+
+**Measured on Colab L4** (24 GB), `iq2`, 32K context, full flag set, 2026-12-13:
+
+| Prompt | Input speed | Output speed | MTP draft accepted |
+|---|---|---|---|
+| 35 tokens | 45 tok/s | 67.8 tok/s | 94 of 253 (37%) |
+| 1,520 tokens | 1,849 tok/s | 72.0 tok/s | 13 of 25 (52%) |
+
+A G4 was not free while I tested, so `q4`, `q6` and `q8` have no numbers here yet. The model card reports 45.8%-53.6% MTP draft acceptance across the four quants on a B300.
+
+First run on this folder, the model answered at **7.7 tok/s**. The CUDA runtime ships in its own folder, `cudart-llama-*`, and it was not on `LD_LIBRARY_PATH`, so llama.cpp loaded no CUDA device and ran on 6 CPU threads. `start.sh` now sets both folders and stops with an error if no CUDA device is found. `ALLOW_CPU=1` accepts the slow path on purpose.
 
 ## Troubleshooting
 
@@ -121,6 +132,8 @@ The page measures input and output speed from the engine's own `timings` block, 
 | `llama-server did not answer on /v1/models` | All variants failed | Read the last 60 lines the script prints, or `/content/llama-server.log` |
 | `unknown pre-tokenizer type 'qwen4'` | The llama.cpp build is too old | Set `LLAMA_BUILD` to `b12969` or newer |
 | `failed to allocate CUDA buffer` | The quant is bigger than the VRAM | Use `iq2` on L4, or `q4` on G4 |
+| `llama.cpp found no CUDA device` | The CUDA runtime is not on the library path | This script sets it; check that `cudart-*` exists under `/content/llama.cpp` |
+| Output speed near 8 tok/s | The server runs on the CPU | Look at the `Devices:` line in the log; it must show `CUDA0` |
 | `L4 busy (503). Retry #n` | Colab has no free card right now | Wait; the launcher retries by itself |
 | `Backend rejected accelerator` | No quota for that GPU on your account | Try the other card |
 | `Cannot reach http://127.0.0.1:18300` | The tunnel is down, or the model is loading | Press the VM button again and read the page log |
